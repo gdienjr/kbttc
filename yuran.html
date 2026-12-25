@@ -62,6 +62,11 @@
         <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
             <h3 class="text-base font-bold text-slate-900 mb-2">Skrol & Rekod Pembayaran Yuran</h3>
             <p class="text-xs text-slate-500 mb-4">Cari nama ahli kelab untuk mengemas kini rekod yuran.</p>
+
+            <div class="mb-3">
+                <label for="tahunYuran" class="block text-xs font-semibold text-slate-600 mb-1">Tahun Yuran</label>
+                <select id="tahunYuran" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm bg-white"></select>
+            </div>
             
             <div class="mb-4">
                 <input type="text" id="cariAhli" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm bg-slate-50" placeholder="Taip nama atau nombor telefon...">
@@ -128,6 +133,22 @@
     
     let semuaAhli = [];
     let semuaPraDaftar = [];
+    let ahliTerpilih = "";
+
+    // ---------- Pilihan tahun yuran ----------
+    function tahunDipilih() { return document.getElementById("tahunYuran").value; }
+
+    function isiPilihanTahun() {
+        const sel = document.getElementById("tahunYuran");
+        const skrg = new Date().getFullYear();
+        for (let t = 2026; t <= skrg + 1; t++) sel.add(new Option(t, t));
+        sel.value = String(skrg);
+        sel.onchange = async function () {
+            await muatSenaraiAhli();
+            const sec = document.getElementById("sectionBayar");
+            if (ahliTerpilih && !sec.classList.contains("hidden")) pilihAhli(ahliTerpilih);
+        };
+    }
 
     // Memulihkan semula sifar '0' di hadapan nombor telefon secara dinamik di paparan web
     function formatNoTelPaparan(phone) {
@@ -193,7 +214,7 @@
 
     async function muatSenaraiAhli() {
         try {
-            let response = await fetch(`${API_URL}?action=getSenaraiAhli`);
+            let response = await fetch(`${API_URL}?action=getSenaraiAhli&tahun=${tahunDipilih()}`);
             let data = await response.json();
             if(data.status === "success") {
                 semuaAhli = data.data;
@@ -371,9 +392,10 @@
     };
 
     async function pilihAhli(nama) {
+        ahliTerpilih = nama;
         toggleLoading(true);
         try {
-            let res = await fetch(`${API_URL}?action=getStatusYuranAhli&nama=${encodeURIComponent(nama)}`);
+            let res = await fetch(`${API_URL}?action=getStatusYuranAhli&nama=${encodeURIComponent(nama)}&tahun=${tahunDipilih()}`);
             let data = await res.json();
             toggleLoading(false);
             if (data.status === "success") {
@@ -402,7 +424,7 @@
         }).join("");
 
         let vipHtml = isVip 
-            ? `<div class="flex items-center justify-center gap-2 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold py-2.5 px-4 rounded-xl mb-4">⭐ STATUS: AHLI VIP (YURAN SETAHUN LUNAS)</div>` 
+            ? `<div class="flex items-center justify-center gap-2 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold py-2.5 px-4 rounded-xl mb-4">⭐ STATUS: AHLI VIP ${ahli.tahun} (YURAN SETAHUN LUNAS)</div>` 
             : "";
 
         const section = document.getElementById("sectionBayar");
@@ -414,7 +436,7 @@
                     ${isVip ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">VIP</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-50 text-slate-600 border border-slate-200">Ahli</span>'}
                 </div>
                 ${vipHtml}
-                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Status Kutipan Yuran Bulanan</p>
+                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Status Kutipan Yuran Bulanan ${ahli.tahun}</p>
                 <div class="grid grid-cols-3 gap-2">${gridHtml}</div>
             </div>
             <p class="text-xs text-slate-500 mb-1">Kemaskini yuran untuk:</p>
@@ -438,14 +460,38 @@
                     </div>
                 </div>
                 <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition duration-200 text-sm shadow-md active:scale-[0.98]">Sahkan Bayaran Yuran</button>
-            </form>`;
+            </form>
+            ${isVip ? '' : `<button type="button" id="btnVipTahunan" class="w-full mt-3 bg-amber-500 hover:bg-amber-600 text-white font-semibold py-3 px-4 rounded-xl transition duration-200 text-sm shadow-md active:scale-[0.98]">Bayaran Setahun (VIP) RM50 untuk ${ahli.tahun}</button>`}`;
 
         section.classList.remove("hidden");
         section.scrollIntoView({ behavior: 'smooth' });
 
-        // Auto-select bulan semasa
+        // Auto-select bulan semasa (tahun lain: mula dari Jan)
         const _bln = ["Jan","Feb","Mac","Apr","Mei","Jun","Jul","Ogos","Sep","Okt","Nov","Dis"];
-        document.getElementById("bulanBayar").value = _bln[new Date().getMonth()];
+        document.getElementById("bulanBayar").value =
+            (String(ahli.tahun) === String(new Date().getFullYear())) ? _bln[new Date().getMonth()] : "Jan";
+
+        // Butang bayaran setahun (VIP) RM50
+        const btnVip = document.getElementById("btnVipTahunan");
+        if (btnVip) btnVip.onclick = async function () {
+            if (!confirm(`Rekod yuran setahun RM50 (VIP ${ahli.tahun}) untuk ${ahli.nama}?`)) return;
+            toggleLoading(true);
+            try {
+                let res = await fetch(API_URL, { method: "POST", body: JSON.stringify({ action: "rekodYuranTahunan", nama: ahli.nama, tahun: ahli.tahun }) });
+                let hasil = await res.json();
+                toggleLoading(false);
+                if (hasil.status === "success") {
+                    tunjukMesej(hasil.message, "success");
+                    section.classList.add("hidden");
+                    muatSemuaData();
+                } else {
+                    tunjukMesej(hasil.message, "error");
+                }
+            } catch (err) {
+                toggleLoading(false);
+                tunjukMesej("Ralat sambungan.", "error");
+            }
+        };
 
         // Re-attach form submit
         document.getElementById("formBayar").onsubmit = async function(e) {
@@ -455,7 +501,8 @@
                 action: "rekodBayaran",
                 nama: document.getElementById("namaAhliTerpilih").innerText,
                 bulanSemasa: document.getElementById("bulanBayar").value,
-                amaun: document.getElementById("amaunBayar").value
+                amaun: document.getElementById("amaunBayar").value,
+                tahun: ahli.tahun
             };
             try {
                 let res = await fetch(API_URL, { method: "POST", body: JSON.stringify(payload) });
@@ -514,9 +561,7 @@
         }
     };
 
-
-
-    window.onload = muatSemuaData;
+    window.onload = function () { isiPilihanTahun(); muatSemuaData(); };
 </script>
 </body>
 </html>
