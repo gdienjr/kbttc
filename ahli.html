@@ -65,6 +65,7 @@
             
             <div class="space-y-3">
                 <input type="text" id="digitPhone" maxlength="5" class="w-full px-3 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent text-center text-xl font-bold tracking-[0.25em] bg-slate-50" placeholder="•••••">
+                <select id="tahunSemak" aria-label="Tahun yuran" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-sm bg-white"></select>
                 <button id="btnSemak" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition duration-200 text-sm shadow-md active:scale-[0.98]">
                     Cari Rekod Saya
                 </button>
@@ -98,6 +99,14 @@
         noAkaun: "563019363721",
         namaAkaun: "TEGUH RESOURCES & SERVICES"
     };
+
+    // Isi pilihan tahun semakan: 2026 hingga tahun depan, lalai tahun semasa
+    (function () {
+        const s = document.getElementById("tahunSemak");
+        const skrg = new Date().getFullYear();
+        for (let t = 2026; t <= skrg + 1; t++) s.add(new Option("Tahun " + t, t));
+        s.value = String(skrg);
+    })();
 
     function escHtml(s) {
         return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -138,7 +147,7 @@
         hasil.innerHTML = "";
         
         try {
-            let res = await fetch(`${API_URL}?action=semakStatusAhli&digit=${digit}`);
+            let res = await fetch(`${API_URL}?action=semakStatusAhli&digit=${digit}&tahun=${document.getElementById("tahunSemak").value}`);
             let data = await res.json();
             loader.classList.add("hidden");
             
@@ -153,7 +162,7 @@
                 card.className = "bg-white rounded-2xl p-5 shadow-sm border border-slate-100 space-y-4";
                 
                 let vipBanner = ahli.vip 
-                    ? `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center text-xs font-bold text-amber-800">⭐ STATUS: AHLI VIP (YURAN SETAHUN LUNAS)</div>` 
+                    ? `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center text-xs font-bold text-amber-800">⭐ STATUS: AHLI VIP ${ahli.tahun || ''} (YURAN SETAHUN LUNAS)</div>` 
                     : '';
                     
                 let yuranSeumurBox = ahli.yuranSeumur 
@@ -175,6 +184,11 @@
                         // Status: Lunas Penuh (>= RM5)
                         textClass = 'text-emerald-700';
                         labelStatus = `RM${amaun}`;
+                        statusBg = 'bg-emerald-50/50 border-emerald-100';
+                    } else if (ahli.vip) {
+                        // Status: VIP tahun ini (yuran setahun lunas)
+                        textClass = 'text-emerald-700';
+                        labelStatus = 'VIP';
                         statusBg = 'bg-emerald-50/50 border-emerald-100';
                     } else if (amaun > 0 && amaun < 5) {
                         // Status: Bayaran Separa
@@ -208,7 +222,7 @@
                     ${vipBanner}
                     ${yuranSeumurBox}
                     <div class="space-y-2">
-                        <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Status Kutipan Yuran Bulanan</h4>
+                        <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Status Kutipan Yuran Bulanan ${ahli.tahun || ''}</h4>
                         ${gridHtml}
                     </div>
                 `;
